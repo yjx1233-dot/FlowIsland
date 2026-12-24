@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "FlowIsland 下载进度",
+  "description": "将非隐身下载的文件名与浏览器报告的字节数发送到本机 FlowIsland。",
+  "version": "1.0.0",
+  "permissions": ["downloads", "nativeMessaging"],
+  "background": { "service_worker": "downloads.js" },
+  "incognito": "not_allowed",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuPIGDNBa1GaKijeUhT2tjzoPesj6VNdsD0gZ0cwKPIdNI0Te9w1WglU9yFUxV2e+nTveWp4tE4HIeVI7RSrCbPeJq+oVw8ZSuRqbY812Q8N6qxS4fYIDemYcmUiLmNrNDFvw+E8KvdV4+Q55LBVTT3IEyxsLuhqNJgzkDhf8hSHVrC/BfQP//XV4ehr+Y5vRS4TRUeJxQ6M/vBowRXgZIbCIhJiYrsjxOK+RE+cODFgTb2+30Wdg+q29NLeffmANw3BKgH821J8XPHxF/83wGpmIJWoNB+34XcSW8JksWDpLqyjRyrXo/Pf54A/WlQlFzj6V1rDcw1b7yX0wVA3+6wIDAQAB"
+}

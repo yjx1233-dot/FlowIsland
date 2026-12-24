@@ -1,0 +1,12 @@
+/build/
+/发布包/
+/tmp/
+/output/
+**/__pycache__/
+*.py[cod]
+.vs/
+.vscode/
+*.user
+*.log
+.DS_Store
+Thumbs.db

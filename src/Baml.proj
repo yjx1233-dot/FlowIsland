@@ -1,0 +1,17 @@
+﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0" DefaultTargets="Build">
+  <UsingTask TaskName="Microsoft.Build.Tasks.Windows.MarkupCompilePass1" AssemblyFile="$(MSBuildBinPath)\WPF\PresentationBuildTasks.dll" />
+  <UsingTask TaskName="Microsoft.Build.Tasks.Windows.ResourcesGenerator" AssemblyFile="$(MSBuildBinPath)\WPF\PresentationBuildTasks.dll" />
+  <ItemGroup>
+    <Ref Include="$(MSBuildBinPath)\mscorlib.dll;$(MSBuildBinPath)\System.dll;$(MSBuildBinPath)\System.Core.dll;$(MSBuildBinPath)\System.Xaml.dll;$(MSBuildBinPath)\WPF\WindowsBase.dll;$(MSBuildBinPath)\WPF\PresentationCore.dll;$(MSBuildBinPath)\WPF\PresentationFramework.dll" />
+  </ItemGroup>
+  <PropertyGroup>
+    <OutputPath Condition="'$(OutputPath)'==''">obj</OutputPath>
+  </PropertyGroup>
+  <Target Name="Build">
+    <MakeDir Directories="$(OutputPath)" />
+    <MarkupCompilePass1 Language="C#" LanguageSourceExtension=".cs" PageMarkup="Island.xaml" AssemblyName="IslandView" OutputType="WinExe" References="@(Ref)" OutputPath="$(OutputPath)\">
+      <Output ItemName="Baml" TaskParameter="GeneratedBamlFiles"/>
+    </MarkupCompilePass1>
+    <ResourcesGenerator ResourceFiles="@(Baml)" OutputPath="$(OutputPath)\" OutputResourcesFile="$(OutputPath)\IslandView.g.resources"/>
+  </Target>
+</Project>
