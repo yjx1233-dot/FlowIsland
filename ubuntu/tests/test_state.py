@@ -27,6 +27,36 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(after.enabled(), [])
         self.assertEqual(after["mode"], "cpu")
 
+    def test_pets_are_opt_in_and_independent_of_window_motion(self):
+        settings = state.Settings(self.path)
+        self.assertFalse(settings["pets"])
+        settings.update(pets=True, motion=False)
+        settings.save()
+        restored = state.Settings(self.path)
+        self.assertTrue(restored["pets"])
+        self.assertEqual(restored["pet_id"], "spider-duo")
+        self.assertFalse(restored["motion"])
+        state.write_json(settings.file, {"pets": "false", "pet_id": "../../bad"})
+        restored = state.Settings(self.path)
+        self.assertFalse(restored["pets"])
+        self.assertEqual(restored["pet_id"], "spider-duo")
+
+    def test_pet_settings_compatibility_and_strict_levels(self):
+        state.write_json(self.path / "settings.json", {"pets": True, "theme": "dark"})
+        restored = state.Settings(self.path)
+        self.assertTrue(restored["pets"])
+        self.assertFalse(restored["pet_solo"])
+        self.assertTrue(restored["pet_fullscreen"])
+        self.assertFalse(restored["pet_eco"])
+        self.assertEqual(restored["theme"], "dark")
+        for key in state.PET_LEVEL_NAMES:
+            self.assertEqual(restored[key], 100)
+            for level in (*state.PET_LEVELS, -3, 61, 90, 141, True, "120", 60.0, None):
+                with self.subTest(key=key, level=level):
+                    state.write_json(restored.file, {key: level})
+                    expected = level if type(level) is int and level in state.PET_LEVELS else 100
+                    self.assertEqual(state.Settings(self.path)[key], expected)
+
     def test_old_single_mode_and_malformed_multiple_modes(self):
         for mode in state.MODES:
             with self.subTest(mode=mode):

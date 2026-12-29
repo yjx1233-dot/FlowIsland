@@ -212,6 +212,8 @@ namespace Island
             Check(window.IsVisible && !satellite.IsVisible && shell.Width == 100, "idle");
             long flags = GetWindowLongPtr(new WindowInteropHelper(window).Handle,-20).ToInt64();
             Check((flags & 0x08000080) == 0x08000080, "no activation and tool window");
+            CheckPetLayer();
+            CheckPetAnimation();
             CommitGesture(new Vector(0,0),0);
             Capture(window,"clock");
             Check(panel == PanelMode.Home && Find<Border>("EmptyArt").IsVisible, "clock tap enters overview");
@@ -361,8 +363,8 @@ namespace Island
             Check(Find<Button>("TempHelp").IsVisible && Find<TextBlock>("OverviewCpuTemp").Text == "未接温度源",
                 "missing CPU source clears stale reading");
             Check(Find<Button>("StartTempDetail").IsVisible &&
-                Find<Button>("StartTempOverview").Content.ToString() == "一键安装",
-                "missing temperature source offers installation");
+                Find<Button>("StartTempOverview").Content.ToString() == "测温设置",
+                "missing temperature source offers settings");
             var tools = Path.Combine(Preferences.Home, "Tools", "CoreTemp");
             var placeholder = Path.Combine(tools, "Core Temp.exe");
             Directory.CreateDirectory(tools);
@@ -387,6 +389,11 @@ namespace Island
                 !Find<Button>("StartTempDetail").IsVisible &&
                 Find<TextBlock>("OverviewCpuTemp").Visibility == Visibility.Visible &&
                 Find<TextBlock>("CpuTemp").Text.Contains("°C"),"temperature recovers automatically");
+            DrawCpuTemperature(new SystemReading { TemperatureStatus = TemperatureSource.IntegratedCores, CpuTemperature = 63 },false);
+            Check(Find<TextBlock>("CpuTemp").Text.Contains("最高核心温度") &&
+                Find<TextBlock>("OverviewCpuTemp").ToolTip.ToString().Contains("内置"), "integrated sensor attribution");
+            DrawCpuTemperature(new SystemReading { TemperatureStatus = TemperatureSource.IntegratedPackage, CpuTemperature = 53 },false);
+            Check(Find<TextBlock>("CpuTemp").Text.Contains("封装温度"), "package label distinct");
             DrawCpuTemperature(hardware.Latest.System,false);
             if (hardware.Latest.Cards.Length > 1)
             {
@@ -437,7 +444,8 @@ namespace Island
             OpenTools();
             Capture(window, "components");
             Check(Find<Grid>("ToolsPanel").IsVisible && !Find<Grid>("Dashboard").IsVisible &&
-                Find<Button>("ThermalAction").Content.ToString() == "一键安装" &&
+                Find<Button>("ThermalAction").Content.ToString() == "Core Temp" &&
+                Find<Button>("IntegratedAction").IsEnabled && !thermal.Enabled &&
                 Find<Button>("CliAction").IsEnabled, "component management in isolated profile");
             using (var stop = new System.Threading.CancellationTokenSource())
             {

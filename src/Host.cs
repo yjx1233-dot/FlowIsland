@@ -30,6 +30,8 @@ namespace Island
         PanelMode panel;
         Job job;
         bool hidden, playing, paused, animateWave, localSample;
+        bool fullscreen;
+        Func<System.Drawing.Rectangle, bool> detectFullscreen = Desktop.Fullscreen;
         int track, ticks, demoStep;
         DateTime alertUntil;
         string alert, title, artist;
@@ -259,7 +261,11 @@ namespace Island
         {
             displays.Select(prefs.Display);
             if (demoBar != null) displays.Place(demoBar, 0, true);
-            bool avoid = hidden || (prefs.AvoidFullscreen && Desktop.Fullscreen(displays.Bounds));
+            // Both windows share one foreground probe, including when only the pet opts out.
+            bool previousFullscreen = fullscreen;
+            fullscreen = !hidden && (prefs.AvoidFullscreen || (prefs.Pets && prefs.PetAvoidFullscreen))
+                && detectFullscreen(displays.Bounds);
+            bool avoid = hidden || (prefs.AvoidFullscreen && fullscreen);
             if (demoBar != null && demoBar.IsVisible == avoid)
             {
                 if (avoid) demoBar.Hide();
@@ -271,6 +277,7 @@ namespace Island
                 outside.Watch(false);
                 if (dragging) CancelDrag();
                 if (window.IsVisible) window.Hide();
+                SyncPets();
                 localSample = false;
                 panel = PanelMode.Mini;
                 SetWave(false);
@@ -301,7 +308,12 @@ namespace Island
             PlaceIsland();
             AdvanceNotices();
             if (!UnchangedMini()) Render();
-            if (!window.IsVisible) window.Show();
+            else if (previousFullscreen != fullscreen) SyncPets();
+            if (!window.IsVisible)
+            {
+                window.Show();
+                SyncPets();
+            }
             ++ticks;
         }
 
@@ -321,7 +333,9 @@ namespace Island
 
         public void Dispose()
         {
+            if (pets != null) pets.Dispose();
             CancelInstallations();
+            thermal.Dispose();
             StopHardware();
             outside.Dispose();
             SetWave(false);

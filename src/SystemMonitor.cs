@@ -95,10 +95,10 @@ namespace Island
             }
         }
 
-        internal SystemReading Read()
+        internal SystemReading Read(bool externalTemperature = true)
         {
             var result = ReadFast();
-            if (disposed) return result;
+            if (disposed || !externalTemperature) return result;
             var status = TemperatureSource.Missing;
             result.CpuTemperature = CoreTempSource.Read(CoreTempSource.Mapping, ref status);
             if (!result.CpuTemperature.HasValue && clock.ElapsedMilliseconds >= nextProbe)

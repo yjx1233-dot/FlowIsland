@@ -21,6 +21,7 @@ namespace Island
         readonly CancellationTokenSource stop = new CancellationTokenSource();
         internal volatile HardwareSample Latest;
         internal bool CpuOnly;
+        internal ThermalSession Thermal;
 
         // Cancel may run the Task.Delay continuation and worker disposal inline.
         // Never let driver shutdown wait on the WPF dispatcher.
@@ -39,7 +40,13 @@ namespace Island
                     int reads = 0;
                     while (!token.IsCancellationRequested)
                     {
-                        var sample = worker.Read();
+                        var temperature = Thermal.Sample();
+                        var sample = worker.Read(temperature == null);
+                        if (temperature != null)
+                        {
+                            sample.System.CpuTemperature = temperature.CpuTemperature;
+                            sample.System.TemperatureStatus = temperature.TemperatureStatus;
+                        }
                         sample.Number = ++reads;
                         Latest = sample;
                         if (token.IsCancellationRequested) return;
@@ -82,7 +89,7 @@ namespace Island
 
         void StartHardware(bool cpuOnly = false)
         {
-            var reader = hardware = new HardwareReader { CpuOnly = cpuOnly };
+            var reader = hardware = new HardwareReader { CpuOnly = cpuOnly, Thermal = thermal };
             fastMonitor = new SystemMonitor();
             ReadLocalMeters();
             fastTimer = new DispatcherTimer(DispatcherPriority.Normal, window.Dispatcher);
@@ -142,7 +149,7 @@ namespace Island
 
         void StartTemperatureTool(object sender, System.Windows.RoutedEventArgs args)
         {
-            if (scene == Scene.Live && hardware != null) StartComponent(true);
+            if (scene == Scene.Live && hardware != null) OpenTools();
         }
 
         void DrawCpuTemperature(SystemReading system, bool waiting)
@@ -156,22 +163,22 @@ namespace Island
             string detail = temp, hint;
             if (ready)
             {
-                bool cores = source == TemperatureSource.CoreTemp;
-                detail = (cores ? "最高核心温度  " : "温度  ") + temp;
-                hint = (cores ? "Core Temp" : source == TemperatureSource.Libre ?
+                bool cores = source == TemperatureSource.CoreTemp || source == TemperatureSource.IntegratedCores;
+                bool integrated = source == TemperatureSource.IntegratedCores || source == TemperatureSource.IntegratedPackage;
+                detail = (cores ? "最高核心温度  " : integrated ? "封装温度  " : "温度  ") + temp;
+                hint = (integrated ? "内置 LibreHardwareMonitorLib" : cores ? "Core Temp" : source == TemperatureSource.Libre ?
                     "LibreHardwareMonitor" : "OpenHardwareMonitor") + "  ·  " + detail;
             }
             else hint = waiting ? "正在检测 CPU 温度源" :
-                "请运行 Core Temp 并开启共享内存，关闭与 TjMax 的差值显示。\n也可运行 LibreHardwareMonitor 或 OpenHardwareMonitor 并开启 WMI。";
-            bool launch = !ready && !waiting && source == TemperatureSource.Missing;
+                "组件管理中可启用内置测温，需 PawnIO 和管理员授权。\n也可运行 LibreHardwareMonitor 或 OpenHardwareMonitor 并开启 WMI。";
+            bool launch = !ready && !waiting;
             if (launch)
             {
                 foreach (string key in new[] { "StartTempOverview", "StartTempDetail" })
                 {
                     var action = Find<Button>(key);
-                    action.Content = thermalTool.Busy ? "安装进度" : TemperatureTool.Available ? "开启测温" : "一键安装";
-                    action.ToolTip = TemperatureTool.Available ? "启动 Core Temp 并配置单图标，需 Windows 授权"
-                        : "从 ALCPU 下载并安装 Core Temp，启动测温需 Windows 授权";
+                    action.Content = "测温设置";
+                    action.ToolTip = "打开组件管理，可启用内置测温或选择 Core Temp";
                 }
             }
             ShowPart("StartTempOverview", launch);

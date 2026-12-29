@@ -43,6 +43,19 @@ class PackagingTests(unittest.TestCase):
     def build(self):
         return pack.package(self.root, self.version, self.out)
 
+    def test_pet_files_are_allowlisted_in_both_formats(self):
+        (self.lib / "pet_animation.py").write_bytes(b"# module")
+        target = self.lib / "pets"
+        target.mkdir()
+        with self.assertRaises(ValueError):
+            self.build()
+        for name in ("spider-duo.txt", "spider-duo.png", "private.png"):
+            (target / name).write_bytes(b"fixture")
+        _, deb, portable = pack.manifests(self.root, self.version)
+        for archive in (deb, portable):
+            self.assertEqual({Path(k).name for k in archive if "/pets/" in k},
+                             {"spider-duo.txt", "spider-duo.png"})
+
     def test_debian_layout_and_metadata(self):
         deb, _ = self.build()
         self.assertEqual(deb.name, "flowisland_1.0.20261224_all.deb")

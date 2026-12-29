@@ -6,7 +6,8 @@ namespace Island
 {
     internal enum TemperatureSource : byte
     {
-        ReaderError, Missing, NoReading, Denied, CoreTemp, Libre, Open
+        ReaderError, Missing, NoReading, Denied, CoreTemp, Libre, Open,
+        IntegratedCores, IntegratedPackage
     }
 
     // Public CoreTempSharedDataEx layout, 4-byte alignment.

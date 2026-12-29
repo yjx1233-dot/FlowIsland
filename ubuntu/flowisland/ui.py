@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (QApplication, QFileDialog, QMenu, QMessageBox,
                               QSystemTrayIcon, QWidget)
 
 from . import desktop, quota, state, system
+from .pet_layer import PetLayer
 from .view import View
 
 
@@ -23,6 +24,8 @@ class Island(View, QWidget):
         flags = (Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
                  Qt.WindowType.WindowStaysOnTopHint)
         super().__init__(None, flags)
+        self.pet_layer = None
+        self.duel_pending = False
         self.setWindowTitle("FlowIsland")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
@@ -32,7 +35,7 @@ class Island(View, QWidget):
         self.page, self.offset = "mini", 0
         self.targets, self.hover, self.pressed = {}, "", None
         self.dragging = self.menu_open = self.stopping = False
-        self.hidden = self.obscured = False
+        self.hidden = self.obscured = self.fullscreen_active = False
         self.animation = QPropertyAnimation(self, b"geometry", self)
         self.animation.setDuration(165)
         self.animation.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -70,6 +73,7 @@ class Island(View, QWidget):
     def reposition(self, *_):
         if self.isVisible() and not self.dragging:
             self.layout_panel(False)
+            self.sync_pets()
 
     def save(self):
         try:
@@ -92,7 +96,69 @@ class Island(View, QWidget):
         self.due["hardware"] = self.due["media"] = 0
         self.tick()
         self.layout_panel()
+        self.sync_pets()
         self.update()
+
+    def sync_pets(self):
+        enabled = self.settings["pets"] and not self.stopping
+        pet_id = self.settings["pet_id"]
+        if not self.can_duel():
+            self.duel_pending = False
+        if self.pet_layer and (not enabled or self.pet_layer.pet_id != pet_id):
+            self.pet_layer.hide()
+            self.pet_layer.deleteLater()
+            self.pet_layer = None
+        if not enabled:
+            self.duel_pending = False
+            return
+        # Don't draw over cards during the animated fold back to the capsule.
+        if (self.hidden or self.pets_obscured() or not self.isVisible() or self.isMinimized()
+                or self.page != "mini" or self.height() != self.panel_size()[1]):
+            if self.pet_layer:
+                self.pet_layer.hide()
+            return
+        if self.pet_layer is None:
+            try:
+                self.pet_layer = PetLayer(self, pet_id)
+            except (ImportError, OSError, ValueError):
+                self.pet_error()
+                return
+            self.pet_layer.failed.connect(self.pet_error, Qt.ConnectionType.QueuedConnection)
+        self.pet_layer.follow()
+        if self.duel_pending:
+            self.duel_pending = False
+            self.pet_layer.animation.duel()
+
+    def pet_error(self):
+        self.settings["pets"] = False
+        self.sync_pets()
+        self.save()
+        message = "萌宠资源无法加载，已关闭萌宠显示。请检查安装文件。"
+        if self.tray and self.tray.supportsMessages():
+            self.tray.showMessage("FlowIsland", message, QSystemTrayIcon.MessageIcon.Warning, 3000)
+        else:
+            self.warn(message)
+
+    def can_duel(self):
+        return self.settings["pets"] and self.settings["pet_id"] == "spider-duo" and not self.settings["pet_solo"]
+
+    def duel(self):
+        if self.can_duel() and not self.pets_obscured():
+            self.duel_pending = True
+            self.reveal()
+
+    def showEvent(self, event):
+        self.sync_pets()
+
+    def hideEvent(self, event):
+        if self.pet_layer:
+            self.pet_layer.hide()
+
+    def moveEvent(self, event):
+        self.sync_pets()
+
+    def resizeEvent(self, event):
+        self.sync_pets()
 
     def layout_panel(self, animate=True):
         if self.dragging:
@@ -148,10 +214,26 @@ class Island(View, QWidget):
             path = self.settings[provider + "_path"]
             self.start(provider, 300, lambda stop, p=provider, f=path: quota.read(p, f, stop), force)
 
+    def watch_fullscreen(self):
+        return self.settings["fullscreen"] or (self.settings["pets"] and self.settings["pet_fullscreen"])
+
+    def pets_obscured(self):
+        return self.obscured or (self.fullscreen_active and self.settings["pet_fullscreen"])
+
+    def apply_fullscreen(self, active):
+        # One desktop probe serves both switches. The island may remain visible
+        # while its companion sleeps, but never the other way around.
+        self.fullscreen_active = active and self.watch_fullscreen()
+        hide = self.fullscreen_active and self.settings["fullscreen"] and self.page == "mini"
+        if self.obscured != hide and not self.hidden:
+            self.obscured = hide
+            self.setVisible(not hide)
+        self.sync_pets()
+
     def tick(self):
         if self.stopping or self.offline or self.hidden:
             return
-        if self.settings["fullscreen"] and self.page == "mini" and not self.menu_open:
+        if self.watch_fullscreen() and self.page == "mini" and not self.menu_open:
             self.start("screen", 2, lambda _: desktop.is_fullscreen())
         if self.obscured:
             return
@@ -200,11 +282,8 @@ class Island(View, QWidget):
         elif key == "downloads":
             self.files = [] if failed else result
         elif key == "screen":
-            hide = bool(not failed and result and self.settings["fullscreen"] and self.page == "mini"
-                        and not self.hidden and not self.dragging and not self.menu_open)
-            if self.obscured != hide and not self.hidden:
-                self.obscured = hide
-                self.setVisible(not hide)
+            if self.page == "mini" and not self.hidden and not self.dragging and not self.menu_open:
+                self.apply_fullscreen(bool(not failed and result))
         elif key == "install":
             if failed:
                 from .installer import InstallError
@@ -326,6 +405,7 @@ class Island(View, QWidget):
     def shutdown(self):
         self.stopping = True
         self.timer.stop()
+        self.sync_pets()
         for token in self.jobs.values():
             token.set()
         if self.tray:
@@ -349,6 +429,11 @@ class Island(View, QWidget):
         if key == "downloads" and not value:
             self.cancel("downloads")
             self.files = []
+        if key in ("pets", "pet_fullscreen", "fullscreen"):
+            self.due["screen"] = 0
+            self.apply_fullscreen(self.fullscreen_active)
+        elif key.startswith("pet_"):
+            self.sync_pets()
         self.save()
         self.tick()
         self.layout_panel()
@@ -379,6 +464,28 @@ class Island(View, QWidget):
                 group = menu.addMenu(title)
                 for value, label in values.items():
                     action(group, label, lambda k=key, v=value: self.set_option(k, v), self.settings[key] == value)
+            action(menu, "萌宠", lambda: self.set_option("pets", not self.settings["pets"]),
+                   self.settings["pets"])
+            pets = menu.addMenu("萌宠设置")
+            if len(state.PETS) > 1:
+                group = pets.addMenu("选择萌宠")
+                for value, label in state.PETS.items():
+                    action(group, label, lambda v=value: self.set_option("pet_id", v),
+                           value == self.settings["pet_id"])
+            for solo, title in ((True, "单人"), (False, "双人")):
+                action(pets, title, lambda v=solo: self.set_option("pet_solo", v),
+                       solo == self.settings["pet_solo"])
+            pets.addSeparator()
+            for key, title in state.PET_LEVEL_NAMES.items():
+                group = pets.addMenu(title)
+                for level in state.PET_LEVELS:
+                    action(group, f"{level}%", lambda k=key, v=level: self.set_option(k, v),
+                           self.settings[key] == level)
+            pets.addSeparator()
+            for key, label in (("pet_fullscreen", "全屏自动隐藏"), ("pet_eco", "低功耗模式")):
+                action(pets, label, lambda k=key: self.set_option(k, not self.settings[k]), self.settings[key])
+            if self.can_duel():
+                action(menu, "来场对打", self.duel).setEnabled(not self.pets_obscured())
             displays = menu.addMenu("显示器")
             action(displays, "跟随主屏", lambda: self.set_option("screen", ""), not self.settings["screen"])
             for screen in QApplication.screens():

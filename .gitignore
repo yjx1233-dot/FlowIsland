@@ -2,6 +2,12 @@
 /发布包/
 /tmp/
 /output/
+/GitHub/
+/.flowisland-publish*
+/AGENTS.md
+/BACKLOG.md
+/实机验收报告.md
+/性能与实机复验.md
 **/__pycache__/
 *.py[cod]
 .vs/

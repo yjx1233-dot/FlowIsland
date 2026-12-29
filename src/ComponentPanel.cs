@@ -21,12 +21,37 @@ namespace Island
 
         readonly ToolState thermalTool = new ToolState(), cliTool = new ToolState();
 
+        readonly ThermalSession thermal = new ThermalSession();
+        bool authorizing;
+        string thermalError;
+
+        async void ToggleIntegrated()
+        {
+            if (authorizing || thermalTool.Busy) return;
+            thermalError = null;
+            if (thermal.Enabled) thermal.Stop();
+            else if (!ThermalSession.Installed)
+            {
+                try { System.Diagnostics.Process.Start("https://pawnio.eu/"); }
+                catch (Exception) { thermalError = "请从 https://pawnio.eu/ 安装官方签名驱动。"; }
+            }
+            else
+            {
+                authorizing = true;
+                DrawTools();
+                try { thermalError = await Task.Run(() => thermal.Start()); }
+                finally { authorizing = false; }
+            }
+            if (!window.Dispatcher.HasShutdownStarted) DrawTools();
+        }
+
         void SetupTools()
         {
             Find<Button>("ToolsHome").Click += delegate { Navigate(PanelMode.Home); };
             Find<Button>("ToolsFold").Click += delegate { Navigate(PanelMode.Mini); };
             Find<Button>("ToolsQuotas").Click += delegate { OpenQuotas(); };
-            Find<Button>("ThermalAction").Click += delegate { ToolClick(true); };
+            Find<Button>("IntegratedAction").Click += delegate { ToggleIntegrated(); };
+            Find<Button>("ThermalAction").Click += delegate { thermalError = null; ToolClick(true); };
             Find<Button>("CliAction").Click += delegate { ToolClick(false); };
         }
 
@@ -62,12 +87,21 @@ namespace Island
 #else
             double? temp = CoreTempSource.Read(CoreTempSource.Mapping);
 #endif
-            bool installed = TemperatureTool.Available;
-            string detail = temp.HasValue ? "测温已接入，当前最高核心温度 " + Degrees(temp) + "。"
-                : thermalTool.Message ?? (installed ? "已安装。启动时自动配置单个托盘图标，需要 Windows 授权。"
-                : "下载 790 KiB · 启动测温需 Windows 授权\n自动隐藏各核心数字，只保留一个托盘图标。");
-            DrawTool(thermalTool, "Thermal", temp.HasValue ? "已接入" : installed ? "开启测温" : "一键安装",
-                detail, temp.HasValue, temp.HasValue);
+            bool integrated = thermal.Enabled, driver = ThermalSession.Installed;
+            var toggle = Find<Button>("IntegratedAction");
+            toggle.Content = authorizing ? "授权中…" : integrated ? "关闭内置" : driver ? "内置测温" : "驱动官网";
+            toggle.IsEnabled = !authorizing && !thermalTool.Busy;
+            toggle.ToolTip = integrated ? "停止本次授权的 CPU 测温进程" : driver ?
+                "仅授权 FlowIsland 测温进程，本次运行有效" : "打开 PawnIO 官网，安装签名版驱动后返回这里";
+            string detail = authorizing ? "等待 Windows 授权和首次读数…" :
+                integrated ? "已启用内置测温 · LibreHardwareMonitorLib\n仅在显示硬件数据时采样，退出后结束授权。" :
+                thermalError ?? thermalTool.Message ??
+                ((temp.HasValue ? "Core Temp 已接入 · " + Degrees(temp) : "Core Temp 为可选备用工具") +
+                (driver ? "\n内置测温需 Windows 授权，无需启动 Core Temp。" : "\n内置测温需安装 PawnIO 官方签名版驱动。"));
+            var fallback = Find<Button>("ThermalAction");
+            fallback.ToolTip = TemperatureTool.Available ? "启动备用工具 Core Temp" : "下载并启动备用工具 Core Temp";
+            DrawTool(thermalTool, "Thermal", "Core Temp", detail, integrated || temp.HasValue,
+                authorizing || integrated || temp.HasValue);
 
             if (!prefs.DetectAgy && !cliTool.Busy)
             {

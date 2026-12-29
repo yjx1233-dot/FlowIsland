@@ -24,7 +24,7 @@ namespace Island
             catch (System.ComponentModel.Win32Exception) { } // Child launch unavailable.
         }
 
-        internal HardwareSample Read()
+        internal HardwareSample Read(bool externalTemperature = true)
         {
             if (child == null) return new HardwareSample();
             var process = child;
@@ -32,7 +32,7 @@ namespace Island
             {
                 try
                 {
-                    process.StandardInput.WriteLine("read");
+                    process.StandardInput.WriteLine(externalTemperature ? "read" : "metrics");
                     return Receive(new BinaryReader(process.StandardOutput.BaseStream));
                 }
                 catch (Exception) { return null; } // Worker crashed or pipe closed.
@@ -75,12 +75,13 @@ namespace Island
                 using (var cpu = new SystemMonitor())
                 using (var gpu = cpuOnly ? null : new GpuMonitor())
                 {
-                    while (input.ReadLine() == "read")
+                    string command;
+                    while ((command = input.ReadLine()) == "read" || command == "metrics")
                     {
                         // Also bound a stuck native call if the parent disappears mid-read.
                         watchdog.Change(TimeoutMs * 2, Timeout.Infinite);
                         var sample = new HardwareSample();
-                        try { sample.System = cpu.Read(); } catch (Exception) { }
+                        try { sample.System = cpu.Read(command == "read"); } catch (Exception) { }
                         try { if (gpu != null) sample.Cards = gpu.Read(); } catch (Exception) { }
                         var system = sample.System;
                         Send(output, system.CpuName, system.CpuUsage, system.CpuTemperature,

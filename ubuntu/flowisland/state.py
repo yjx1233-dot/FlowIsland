@@ -11,10 +11,15 @@ PROVIDERS = {"codex": "Codex", "agy": "Antigravity"}
 MODES = {"music": "音乐", "cpu": "CPU", "ram": "内存", "gpu": "GPU", "clock": "时钟"}
 POSITIONS = {"center": "居中", "left": "偏左", "right": "偏右", "float": "浮动"}
 THEMES = {"glass": "流光玻璃", "dark": "极简黑", "neon": "霓虹青"}
+PETS = {"spider-duo": "双人蜘蛛侠"}
+PET_LEVELS = (60, 80, 100, 120, 140)
+PET_LEVEL_NAMES = {"pet_size": "大小", "pet_speed": "移动速度", "pet_frequency": "动作频率"}
 DEFAULTS = dict(codex=True, agy=True, codex_path="", agy_path="", mode="music",
                 codex_label="", agy_label="",
                 position="center", screen="", x=0.5, y=0.0, music=True, theme="glass",
-                downloads=True, motion=True, fullscreen=True)
+                downloads=True, motion=True, fullscreen=True, pets=False, pet_id="spider-duo",
+                pet_solo=False, pet_size=100, pet_speed=100, pet_frequency=100,
+                pet_fullscreen=True, pet_eco=False)
 CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config") / "flowisland"
 CACHE = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "flowisland"
 
@@ -50,10 +55,13 @@ class Settings(dict):
             if key in DEFAULTS and type(value) is type(DEFAULTS[key]):
                 if key in ("x", "y") and not 0 <= value <= 1:
                     continue
+                if key in PET_LEVEL_NAMES and value not in PET_LEVELS:
+                    continue
                 if isinstance(value, str) and ("\0" in value or len(value) > 4096):
                     continue
                 self[key] = value
-        for key, choices in (("mode", MODES), ("position", POSITIONS), ("theme", THEMES)):
+        for key, choices in (("mode", MODES), ("position", POSITIONS), ("theme", THEMES),
+                             ("pet_id", PETS)):
             if self[key] not in choices:
                 self[key] = DEFAULTS[key]
         # The detailed view is transient. Old profiles only contain "mode".

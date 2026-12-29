@@ -96,6 +96,15 @@ def manifests(root: Path, version: str) -> tuple[Tree, Tree, Tree]:
             add(data, "usr/share/icons/hicolor/scalable/apps/flowisland.svg", content)
         add(data, "usr/lib/flowisland/flowisland/" + name, content)
         add(portable, "FlowIsland/lib/flowisland/" + name, content)
+    if "pet_animation.py" in modules:
+        # Only the checked-in sprite atlas and its frame table.
+        for name in ("pets/spider-duo.png", "pets/spider-duo.txt"):
+            path = lib / name
+            if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+                raise ValueError(f"Missing pet artwork: {name}")
+            content = path.read_bytes()
+            add(data, "usr/lib/flowisland/flowisland/" + name, content)
+            add(portable, "FlowIsland/lib/flowisland/" + name, content)
     add(data, "usr/bin/flowisland", LAUNCHER.encode(), 0o755)
     add(data, "usr/share/applications/flowisland.desktop", DESKTOP.encode())
     add(portable, "FlowIsland/flowisland", PORTABLE.encode(), 0o755)

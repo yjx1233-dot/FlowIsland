@@ -6,27 +6,27 @@ $root = Split-Path -Parent $PSScriptRoot
 $out = if ($BuildDir) { (Resolve-Path -LiteralPath $BuildDir).Path } else { Join-Path $root 'build' }
 $exe = Join-Path $out 'FlowIsland.exe'
 if (![IO.File]::Exists($exe)) { throw 'Build FlowIsland.exe with build.ps1 first.' }
-$entries = @(
-    'build.ps1','release.ps1','打包双平台.cmd','README.md','使用说明.md','docs/FlowIsland-产品简介.pdf',
-    'docs/images/mini.png','docs/images/home.png','docs/images/settings.png','换机测试说明.txt',
-    '打开总览.cmd','查看硬件.cmd','查看额度.cmd','演示通知.cmd','预览双岛.cmd',
-    '开启开机自启.cmd','取消开机自启.cmd','assets/FlowIsland.ico','build/FlowIsland.exe',
-    'src/Baml.proj','src/Island.xaml','src/app.manifest',
-    'browser/NativeHost.cs','browser/Setup.ps1','browser/README.md',
-    'browser/extension/downloads.js','browser/extension/manifest.json',
-    'ubuntu/README.md','ubuntu/package.py','ubuntu/flowisland/icon.svg'
-)
-foreach ($folder in 'ubuntu/flowisland','ubuntu/tests') {
-    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $root $folder) -File -Filter '*.py' | Sort-Object Name) {
-        if ($file.Name -match '^[a-zA-Z_]\w*\.py$') { $entries += "$folder/$($file.Name)" }
+$entries = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'public-files.txt') -Encoding UTF8)
+$known = @{}
+foreach ($item in $entries) {
+    if (!$item -or $item -match '(^/|(^|/)\.\.?(/|$)|[:\\]|^build/)' -or $known.ContainsKey($item)) {
+        throw "Invalid public file: $item"
+    }
+    $file = Get-Item -Force -LiteralPath (Join-Path $root $item)
+    if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw "Not a regular public file: $item"
+    }
+    $known[$item] = $true
+}
+# Fail closed if a compiler or Ubuntu packager could include unlisted code.
+foreach ($folder in 'src','tests','tests/fixtures','tools','ubuntu/flowisland','ubuntu/tests') {
+    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $root $folder) -File) {
+        if ($file.Extension -in '.cs','.py','.ps1' -and !$known.ContainsKey("$folder/$($file.Name)")) {
+            throw "Review before packaging: $folder/$($file.Name) is absent from tools/public-files.txt"
+        }
     }
 }
-foreach ($folder in 'src','tests','tests/fixtures','tools') {
-    $extensions = if ($folder -eq 'src') { '.cs' } else { '.cs','.ps1' }
-    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $root $folder) -File | Sort-Object Name) {
-        if ($file.Extension -in $extensions) { $entries += "$folder/$($file.Name)" }
-    }
-}
+$entries += 'build/FlowIsland.exe'
 $target = Join-Path $out 'FlowIsland-source-win-x64.zip'
 $stage = Join-Path $out ('source-' + [guid]::NewGuid().ToString('N') + '.zip')
 try {

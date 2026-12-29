@@ -202,6 +202,9 @@ class View:
         for radius in (3, 6.5):
             self.p.drawEllipse(QPointF(x,y), radius, radius)
 
+    def shell_rect(self):
+        return self.rect().adjusted(1, 1, -1, -1)
+
     def paintEvent(self, event):
         self.p = QPainter(self)
         try:
@@ -220,7 +223,7 @@ class View:
             edge.setColorAt(0, QColor("#e8ffffff"))
             edge.setColorAt(.5, QColor("#30ffffff"))
             edge.setColorAt(1, QColor("#9ec4b0ff"))
-            rect = QRectF(1, 1, w - 2, h - 2)
+            rect = QRectF(self.shell_rect())
             path = QPainterPath()
             path.addRoundedRect(rect, min(24, h/2), min(24, h/2))
             self.p.setPen(QPen(edge, 1.1))

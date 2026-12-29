@@ -6,7 +6,9 @@ param(
     [string]$Version = (Get-Date -Format 'yyyy.MM.dd.HHmm'),
     [ValidateNotNullOrEmpty()]
     [string]$OutputRoot,
-    [switch]$RequireQt
+    [switch]$RequireQt,
+    [switch]$LocalOnly,
+    [switch]$RetryPublish
 )
 
 $ErrorActionPreference = 'Stop'
@@ -15,7 +17,15 @@ if ($Version.EndsWith('.')) { throw 'Version cannot end in a dot on Windows.' }
 $releaseName = "FlowIsland-$Version"
 $outputPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputRoot)
 $destination = Join-Path $outputPath $releaseName
-if (Test-Path -LiteralPath $destination) { throw "Release already exists: $destination" }
+$autoPublish = !$LocalOnly -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot '.flowisland-publish.json') -PathType Leaf)
+if ($RetryPublish -and (!$autoPublish -or !$PSBoundParameters.ContainsKey('Version'))) {
+    throw 'RetryPublish requires a configured checkout and an explicit -Version. Do not use -LocalOnly.'
+}
+if ($autoPublish) {
+    $RequireQt = $true
+    if ($Version.Contains('~') -or $Version.Contains('..')) { throw 'Invalid GitHub tag version.' }
+}
+if (!$RetryPublish -and (Test-Path -LiteralPath $destination)) { throw "Release already exists: $destination" }
 
 $id = [guid]::NewGuid().ToString('N')
 $work = Join-Path $PSScriptRoot "build\release-$Version-$id"
@@ -33,6 +43,22 @@ function Invoke-ReleasePython([string[]]$Arguments) {
 
 function Get-ReleaseHash([string]$FileName) {
     (Get-FileHash -LiteralPath $FileName -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+
+function Invoke-FlowIslandPublish {
+    $script = Join-Path $PSScriptRoot 'tools\publish_github.py'
+    Write-Host "Syncing source and release v$Version to GitHub..."
+    & $python -I -B -X utf8 $script $destination $Version
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Local package retained: $destination"
+        Write-Host "Retry without rebuilding: .\打包双平台.cmd -RetryPublish -Version $Version -OutputRoot `"$outputPath`""
+        throw 'GitHub publication was not verified. See the error above.'
+    }
+}
+
+if ($RetryPublish) {
+    Invoke-FlowIslandPublish
+    return
 }
 
 Push-Location -LiteralPath $PSScriptRoot
@@ -53,6 +79,9 @@ try {
                           'ubuntu\flowisland\__main__.py','ubuntu\flowisland\ui.py') {
         if (!(Test-Path -LiteralPath $required -PathType Leaf)) { throw "Missing source: $required" }
     }
+    Write-Host 'Testing release workflow offline'
+    & $python -B -m unittest discover -s tests -p test_publish_github.py -q
+    if ($LASTEXITCODE -ne 0) { throw 'Release workflow tests failed.' }
     Write-Host "Testing Ubuntu $Version"
     Invoke-ReleasePython @('-m','unittest','discover','-s','ubuntu/tests','-v')
     if ($RequireQt) { Invoke-ReleasePython @('-m','flowisland','--smoke-test') }
@@ -117,6 +146,10 @@ try {
         "$digest  $name"
     }
     [IO.File]::WriteAllText((Join-Path $stage 'SHA256SUMS.txt'), ($checks -join "`n") + "`n", [Text.Encoding]::ASCII)
+    if ($autoPublish) {
+        & $python -I -B -X utf8 (Join-Path $PSScriptRoot 'tools\publish_github.py') $stage $Version --validate-only
+        if ($LASTEXITCODE -ne 0) { throw 'Public release verification failed.' }
+    }
     $resolved = (Resolve-Path -LiteralPath $stage).Path
     if ($resolved -ne $stage -or [IO.Path]::GetDirectoryName($resolved) -ne [IO.Path]::GetDirectoryName($destination) -or
         [IO.Path]::GetFileName($destination) -ne $releaseName) {
@@ -133,5 +166,7 @@ try {
         [IO.Directory]::Delete($stage, $false)
     }
 }
-Write-Host "Published $destination"
+Write-Host "Local package ready: $destination"
 $checks
+if ($autoPublish) { Invoke-FlowIslandPublish }
+else { Write-Host 'Local build only. No GitHub upload.' }

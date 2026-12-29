@@ -223,7 +223,7 @@
                 <TextBlock Grid.Column="2" x:Name="OverviewCpuTemp" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Subtle}"/>
                 <Button Grid.Column="2" x:Name="StartTempOverview" Visibility="Collapsed" HorizontalAlignment="Right"
                         Width="64" Height="23" FontFamily="Microsoft YaHei UI" FontSize="11" Content="开启测温"
-                        Background="#20B1FDF2" Foreground="{DynamicResource Accent}" ToolTip="启动 Core Temp，需 Windows 授权"/>
+                        Background="#20B1FDF2" Foreground="{DynamicResource Accent}" ToolTip="打开测温设置"/>
                 <TextBlock Grid.Column="3" x:Name="OverviewCpuLoad" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource Accent}"/>
                 <Border Grid.ColumnSpan="4" Height="2" VerticalAlignment="Bottom" CornerRadius="1" Background="#1EFFFFFF">
                   <Border x:Name="OverviewCpuFill" Background="{DynamicResource Accent}" CornerRadius="1"/>
@@ -270,11 +270,11 @@
                   <TextBlock x:Name="CpuTemp" FontSize="12" VerticalAlignment="Center" Margin="10,2,0,0" Foreground="{StaticResource Subtle}"/>
                   <Button x:Name="StartTempDetail" Visibility="Collapsed" Width="64" Height="23" Margin="9,1,0,0"
                           FontFamily="Microsoft YaHei UI" FontSize="11" Content="开启测温" Background="#20B1FDF2"
-                          Foreground="{DynamicResource Accent}" ToolTip="启动 Core Temp，需 Windows 授权"/>
+                          Foreground="{DynamicResource Accent}" ToolTip="打开测温设置"/>
                   <Button x:Name="TempHelp" Visibility="Collapsed" HorizontalAlignment="Left" Width="66" Height="23" FontFamily="Microsoft YaHei UI" FontSize="11" Margin="9,1,0,0" Content="如何接入" Background="#20B1FDF2" Foreground="{DynamicResource Accent}"/>
                 </DockPanel>
                 <TextBlock x:Name="CpuName" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{StaticResource Subtle}"/>
-                <TextBlock x:Name="TempTip" Visibility="Collapsed" FontSize="12" Foreground="{StaticResource Subtle}" Text="启动 Core Temp 需 Windows 授权，托盘仅保留程序图标。"/>
+                <TextBlock x:Name="TempTip" Visibility="Collapsed" FontSize="12" Foreground="{StaticResource Subtle}" Text="内置测温需 PawnIO 和 Windows 授权，可在组件管理开启。"/>
                 <Border Height="4" Margin="0,7,0,0" CornerRadius="2" Background="#25FFFFFF"><Border x:Name="CpuFill" Background="{DynamicResource Accent}" CornerRadius="2"/></Border>
               </StackPanel>
             </Border>
@@ -397,13 +397,15 @@
             <Grid>
               <Grid.RowDefinitions><RowDefinition Height="33"/><RowDefinition/><RowDefinition Height="4"/></Grid.RowDefinitions>
               <DockPanel>
+                <Button x:Name="IntegratedAction" DockPanel.Dock="Right" Width="80" Height="29" Margin="5,0,0,0"
+                        Background="#30B1FDF2" Foreground="{DynamicResource Accent}" FontFamily="Microsoft YaHei UI" FontSize="12" Content="内置测温"/>
                 <Button x:Name="ThermalAction" DockPanel.Dock="Right" Width="82" Height="29" Background="#20B1FDF2" Foreground="{DynamicResource Accent}" FontFamily="Microsoft YaHei UI" FontSize="12" Content="一键安装"/>
                 <Border Width="30" Height="30" CornerRadius="10" Background="#20B1FDF2" Margin="0,0,9,0">
                   <Path Stroke="{DynamicResource Accent}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Data="M3,10.5 L3,3 A2.5,2.5 0 0 1 8,3 L8,10.5 A4.5,4.5 0 1 1 3,10.5 M5.5,7 L5.5,14 M10,4 H12 M10,7 H11"/>
                 </Border>
-                <TextBlock Text="Core Temp" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock Text="CPU 温度" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
               </DockPanel>
               <TextBlock Grid.Row="1" x:Name="ThermalStatus" FontSize="12" Foreground="{StaticResource Subtle}" TextWrapping="Wrap" LineHeight="17" VerticalAlignment="Center"/>
               <Border Grid.Row="2" Background="#24FFFFFF" CornerRadius="2">

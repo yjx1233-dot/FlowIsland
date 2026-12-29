@@ -28,6 +28,28 @@ namespace Island
             foreach (double invalid in new[] { 0, -1, 255, double.NaN, double.PositiveInfinity })
                 Check(SystemMonitor.Priority(id, "CPU Package", invalid) == 0, "bad temperature");
 
+            var pick = new SystemReading();
+            foreach (var ignored in new[] { "Core Max", "Core Average", "CPU Core #1 Distance to TjMax",
+                "P-Core #1 Distance to TjMax", "TZ00", "GPU Core" })
+                IntegratedTemperature.Consider(pick, ignored, 91);
+            Check(!pick.CpuTemperature.HasValue, "no stale max, delta or generic temperatures");
+            IntegratedTemperature.Consider(pick, "CPU Package", 75);
+            Check(pick.TemperatureStatus == TemperatureSource.IntegratedPackage, "package fallback");
+            IntegratedTemperature.Consider(pick, "P-Core #4", 54);
+            IntegratedTemperature.Consider(pick, "E-Core #12", 61);
+            IntegratedTemperature.Consider(pick, "CPU Package", 79);
+            IntegratedTemperature.Consider(pick, "CPU Core #1", 46);
+            foreach (double invalid in new[] { 0, -1, 255, double.NaN, double.PositiveInfinity })
+                IntegratedTemperature.Consider(pick, "Core #1", invalid);
+            Check(pick.TemperatureStatus == TemperatureSource.IntegratedCores && pick.CpuTemperature == 61,
+                "current hottest hybrid core wins");
+            Check(IntegratedTemperature.Serve("bad-token") != 0, "invalid pipe ignored");
+            using (var isolated = new SensorWorker(true))
+            {
+                var local = isolated.Read(false).System;
+                Check(!local.CpuTemperature.HasValue && local.MemoryTotalBytes > 0, "no external temperature in integrated mode");
+            }
+
             var monitor = new SystemMonitor();
             using (monitor)
             {

@@ -151,6 +151,7 @@ namespace Island
             if (banner && (!wasBanner || shownKey != currentKey)) Reveal(Find<Grid>("Popup"),0);
             shownKey = banner ? currentKey : "";
             wasBanner = banner;
+            SyncPets();
             bool download = !expanded && !banner && Downloading;
             bool notice = !expanded && (banner || download || (prefs.Alerts && DateTime.UtcNow < alertUntil));
             int mask = !expanded && !notice && scene == Scene.Live ? VisibleMiniMask : 0;

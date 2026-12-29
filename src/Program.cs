@@ -14,6 +14,7 @@ namespace Island
         {
             try
             {
+                if (args.Length == 2 && args[0] == "--thermal-worker") return IntegratedTemperature.Serve(args[1]);
                 if (args.Length == 1 && args[0] == "--sensor-worker") return SensorWorker.Serve();
                 if (args.Length == 1 && args[0] == "--cpu-worker") return SensorWorker.Serve(true);
                 if (args.Length > 0 && args[0] == "--progress")
@@ -117,6 +118,22 @@ namespace Island
         public bool ShouldSerializeAgyPath() { return !String.IsNullOrEmpty(AgyPath); }
         public bool AutoPopup = true;
         public bool Music = true, Alerts = true, Tasks = true, AvoidFullscreen = true, Motion = true;
+        public bool Pets;
+        public string PetId = PetCatalog.DefaultId;
+        public bool ShouldSerializePets() { return Pets; }
+        public bool ShouldSerializePetId() { return Pets || PetId != PetCatalog.DefaultId; }
+        [System.ComponentModel.DefaultValue(false)]
+        public bool PetSolo, PetEco;
+        [System.ComponentModel.DefaultValue(true)]
+        public bool PetAvoidFullscreen = true;
+        [System.ComponentModel.DefaultValue(100)]
+        public int PetSize = 100, PetSpeed = 100, PetFrequency = 100;
+        internal static readonly int[] PetPercents = { 60, 80, 100, 120, 140 };
+
+        static int PetPercent(int value)
+        {
+            return Array.IndexOf(PetPercents, value) >= 0 ? value : 100;
+        }
 #if TEST
         internal static readonly string Home = Path.Combine(Path.GetTempPath(), "FlowIsland.Test." + Guid.NewGuid().ToString("N"));
 #else
@@ -131,7 +148,13 @@ namespace Island
             {
                 if (File.Exists(FileName))
                     using (var input = File.OpenRead(FileName))
-                        return (Preferences)new System.Xml.Serialization.XmlSerializer(typeof(Preferences)).Deserialize(input);
+                    {
+                        var value = (Preferences)new System.Xml.Serialization.XmlSerializer(typeof(Preferences)).Deserialize(input);
+                        value.PetSize = PetPercent(value.PetSize);
+                        value.PetSpeed = PetPercent(value.PetSpeed);
+                        value.PetFrequency = PetPercent(value.PetFrequency);
+                        return value;
+                    }
             }
             catch (Exception e) { System.Diagnostics.Trace.WriteLine(e.Message); }
             return new Preferences();
